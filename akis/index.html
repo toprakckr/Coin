@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Akış — Kısa Videolar</title>
+<meta name="claude:search" content="Akış, dikey kaydırılan kısa video uygulaması. Videolar tam ekran oynar; yukarı kaydırarak sıradakine geçilir, çift dokunarak beğenilir, yorum yapılır, kaydedilir ve kendi videon yüklenir. Siyah arka plan, pembe ve turkuaz vurgular; sosyal medya kısa video akışı tarzında.">
 <meta name="application-name" content="Akış">
 <meta name="apple-mobile-web-app-title" content="Akış">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -117,7 +118,7 @@
   .empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:14px}
 
   .share-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:18px 6px}
-  .share-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px}
+  .share-grid button,.share-grid a{color:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px}
   .share-grid i{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:22px}
 
   /* ---------- Pages (discover / inbox / profile / upload) ---------- */
@@ -165,6 +166,11 @@
     font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:.2s}
   .toast.show{opacity:1}
 
+  .dlg{position:absolute;inset:0;z-index:80;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:24px}
+  .dlg[hidden]{display:none}
+  .dlg-box{background:#1c1c1c;border-radius:14px;padding:20px;width:100%;max-width:320px}
+  .dlg-t{font-weight:700;margin-bottom:14px;text-align:center}
+  .dlg-b{display:flex;gap:10px}.dlg-b .btn{flex:1}
   .onboard{position:absolute;inset:0;z-index:70;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;padding:30px}
   .onboard .swipe{width:44px;height:80px;border:2px solid #fff;border-radius:22px;position:relative;margin-bottom:20px}
@@ -275,12 +281,20 @@
     <div class="share-grid">
       <button data-share="native"><i style="background:#2a2a2a">📤</i>Paylaş</button>
       <button data-share="copy"><i style="background:#3b5bff">🔗</i>Linki kopyala</button>
-      <button data-share="wa"><i style="background:#25d366">💬</i>WhatsApp</button>
-      <button data-share="x"><i style="background:#333">✖</i>X</button>
+      <a data-share="wa" target="_blank" rel="noopener"><i style="background:#25d366">💬</i>WhatsApp</a>
+      <a data-share="x" target="_blank" rel="noopener"><i style="background:#333">✖</i>X</a>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <div class="dlg" id="dlg" hidden>
+    <form class="dlg-box" id="dlgForm">
+      <div class="dlg-t" id="dlgT"></div>
+      <input class="field" id="dlgIn" maxlength="24" autocomplete="off">
+      <div class="dlg-b"><button type="button" class="btn" id="dlgNo">Vazgeç</button><button class="btn primary" id="dlgOk">Tamam</button></div>
+    </form>
+  </div>
 </div>
 
 <script>
@@ -288,17 +302,16 @@
   /* =========================================================
      Veri
      ========================================================= */
-  const BASE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/";
+  const V = "videos/";
   const SEED = [
-    {id:"s1", user:"deniz.gezgin", src:BASE+"ForBiggerEscapes.mp4", cap:"Hafta sonu kaçamağı 🌊 #seyahat #doğa", music:"Deniz Sesi — orijinal ses", likes:48200, comments:812, shares:1290},
-    {id:"s2", user:"ates.mutfak", src:BASE+"ForBiggerBlazes.mp4", cap:"Ateşin dansı 🔥 izlemeden geçme #keşfet #ateş", music:"Çıtırtı — ateş.mutfak", likes:120400, comments:2310, shares:5400},
-    {id:"s3", user:"eglence.kanali", src:BASE+"ForBiggerFun.mp4", cap:"Bugünün en eğlenceli anı 😂 #komik #eğlence", music:"Kahkaha remix", likes:9300, comments:190, shares:220},
-    {id:"s4", user:"yol.arkadasi", src:BASE+"ForBiggerJoyrides.mp4", cap:"Yola çıkma zamanı 🚗 #seyahat #araba", music:"Uzun Yol — yol.arkadasi", likes:33100, comments:540, shares:870},
-    {id:"s5", user:"teknoloji.tr", src:BASE+"ForBiggerMeltdowns.mp4", cap:"Bu sahneye tepki ver 🤯 #teknoloji #film", music:"Gerilim teması", likes:76500, comments:1430, shares:2100},
-    {id:"s6", user:"animasyon.dunyasi", src:BASE+"BigBuckBunny.mp4", cap:"Klasik açık kaynak animasyon 🐰 #animasyon #film", music:"Orman Melodisi", likes:254000, comments:6100, shares:12000},
-    {id:"s7", user:"rüya.sahnesi", src:BASE+"ElephantsDream.mp4", cap:"Gerçeküstü bir yolculuk ✨ #animasyon #sanat", music:"Rüya — orijinal ses", likes:15800, comments:320, shares:410},
-    {id:"s8", user:"subaru.kulup", src:BASE+"SubaruOutbackOnStreetAndDirt.mp4", cap:"Asfalttan toprağa 🏔️ #araba #doğa", music:"Motor Sesi", likes:21900, comments:260, shares:350},
-    {id:"s9", user:"sinema.kesit", src:BASE+"TearsOfSteel.mp4", cap:"Bilim kurgu sahnesi 🤖 #film #teknoloji", music:"Çelik Gözyaşları OST", likes:64200, comments:980, shares:1700},
+    {id:"s1", user:"fraktal.dunyasi", src:V+"01-fraktal.mp4", cap:"Sonsuza kadar zoom 🌀 bitmeyen desen #sanat #matematik", music:"Derin Akor — orijinal ses", likes:48200, comments:812, shares:1290},
+    {id:"s2", user:"kod.laboratuvari", src:V+"02-hayat.mp4", cap:"Hücreler kendi kendine yaşıyor 🧬 Hayat Oyunu #bilim #kodlama", music:"Hücre Sesi — kod.laboratuvari", likes:120400, comments:2310, shares:5400},
+    {id:"s3", user:"sakin.an", src:V+"03-nefes.mp4", cap:"8 saniye dur ve nefes al 🌈 #rahatla #renk", music:"Nefes — sakin.an", likes:93300, comments:1190, shares:2220},
+    {id:"s4", user:"algoritma.tr", src:V+"04-kural110.mp4", cap:"Tek bir kuraldan doğan karmaşa: Kural 110 ⚙️ #kodlama #matematik", music:"Bit Akoru", likes:33100, comments:540, shares:870},
+    {id:"s5", user:"ses.bilimi", src:V+"05-lissajous.mp4", cap:"İki notanın çizdiği şekil ✨ Lissajous eğrisi #bilim #müzik", music:"220 Hz & 330 Hz", likes:76500, comments:1430, shares:2100},
+    {id:"s6", user:"dalga.boyu", src:V+"06-dalga.mp4", cap:"Bu akorun nasıl göründüğünü hiç merak ettin mi? 🎵 #müzik #ses", music:"Re Minör Akor — dalga.boyu", likes:25400, comments:610, shares:1200},
+    {id:"s7", user:"renk.cumbusu", src:V+"07-plazma.mp4", cap:"Gözlerini dinlendir… ya da dinlendirme 😵‍💫 #renk #sanat", music:"Plazma — orijinal ses", likes:15800, comments:320, shares:410},
+    {id:"s8", user:"motivasyon.akisi", src:V+"08-basla.mp4", cap:"Ertelemeyi bırak. 8 saniyede başla 🔥 #motivasyon", music:"Geri Sayım", likes:64200, comments:980, shares:1700},
   ];
   const FAKE_COMMENTS = [
     ["melis_k","Bu harika olmuş 😍"],["can.dev","Kaçıncı izleyişim bilmiyorum"],["zeynep","Müziği nedir?"],
@@ -353,6 +366,16 @@
   const ago = ts => { const s=(Date.now()-ts)/1000; if(s<60) return "şimdi"; if(s<3600) return Math.floor(s/60)+" dk";
     if(s<86400) return Math.floor(s/3600)+" sa"; return Math.floor(s/86400)+" g"; };
   const capHTML = c => esc(c).replace(/#([\p{L}\p{N}_]+)/gu,'<b data-tag="$1">#$1</b>');
+  function ask(title, value){ // value===undefined -> onay; aksi halde metin girişi
+    return new Promise(res=>{
+      const d=$("#dlg"), inp=$("#dlgIn");
+      $("#dlgT").textContent=title; inp.hidden=value===undefined; inp.value=value||"";
+      d.hidden=false; if(!inp.hidden) inp.focus();
+      const done=v=>{ d.hidden=true; $("#dlgForm").onsubmit=null; $("#dlgNo").onclick=null; res(v); };
+      $("#dlgForm").onsubmit=e=>{ e.preventDefault(); done(inp.hidden?true:inp.value); };
+      $("#dlgNo").onclick=()=>done(inp.hidden?false:null);
+    });
+  }
   let toastT; const toast = m => { const t=$("#toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1600); };
 
   const ICON = {
@@ -617,7 +640,7 @@
       const t=tile(c);
       if(c.mine){ // uzun basınca sil
         let pt; t.addEventListener("pointerdown",()=>pt=setTimeout(async()=>{
-          if(confirm("Bu video silinsin mi?")){ await DB.del(c.id); URL.revokeObjectURL(c.src);
+          if(await ask("Bu video silinsin mi?")){ await DB.del(c.id); URL.revokeObjectURL(c.src);
             state.clips=state.clips.filter(x=>x.id!==c.id); renderFeed(); renderProfile(); toast("Video silindi"); }
         },650));
         ["pointerup","pointerleave"].forEach(ev=>t.addEventListener(ev,()=>clearTimeout(pt)));
@@ -631,8 +654,8 @@
       const gu=$("#goUp"); gu && (gu.onclick=()=>openView("upload"));
     }
   }
-  $("#editName").onclick=()=>{
-    const n=prompt("Kullanıcı adın:", state.me||"");
+  $("#editName").onclick=async()=>{
+    const n=await ask("Kullanıcı adın", state.me||"");
     if(n && n.trim()){ state.me=n.trim().replace(/\s+/g,".").slice(0,24); LS.set("me",state.me);
       state.clips.forEach(c=>{ if(c.mine) c.user=state.me; }); renderProfile(); renderFeed(); }
   };
@@ -680,18 +703,22 @@
     if(el) el.textContent=fmt(totalComments(byId(sheetClip)));
   };
 
-  function openShare(id){ sheetClip=id; openSheet($("#sSheet")); }
+  const shareInfo = c => ({ url: location.href.split("#")[0]+"#klip-"+c.id, text: "@"+c.user+" — "+c.cap });
+  function openShare(id){
+    sheetClip=id; const {url,text}=shareInfo(byId(id));
+    $('[data-share="wa"]').href="https://wa.me/?text="+encodeURIComponent(text+" "+url);
+    $('[data-share="x"]').href="https://x.com/intent/post?text="+encodeURIComponent(text)+"&url="+encodeURIComponent(url);
+    openSheet($("#sSheet"));
+  }
   $$("[data-share]").forEach(b=>b.onclick=async()=>{
     const c=byId(sheetClip);
-    const url=location.href.split("#")[0]+"#v="+encodeURIComponent(c.id);
-    const text="@"+c.user+" — "+c.cap;
+    const {url,text}=shareInfo(c);
     const k=b.dataset.share;
+    if(k==="wa"||k==="x"){ closeSheets(); return; }
     try{
       if(k==="native"){ if(navigator.share) await navigator.share({title:"Akış",text,url}); else { await navigator.clipboard.writeText(url); toast("Link kopyalandı"); } }
       if(k==="copy"){ await navigator.clipboard.writeText(url); toast("Link kopyalandı"); }
-      if(k==="wa") window.open("https://wa.me/?text="+encodeURIComponent(text+" "+url),"_blank");
-      if(k==="x") window.open("https://x.com/intent/post?text="+encodeURIComponent(text)+"&url="+encodeURIComponent(url),"_blank");
-    }catch{}
+    }catch{ try{ await navigator.clipboard.writeText(url); toast("Link kopyalandı"); }catch{ toast(url); } }
     closeSheets();
   });
 
@@ -745,7 +772,7 @@
     // Sana Özel: kendi videoların üstte, diğerleri karışık
     const seed=SEED.slice().sort(()=>Math.random()-.5);
     state.clips=[...mine,...seed];
-    const h=decodeURIComponent((location.hash.match(/v=([^&]+)/)||[])[1]||"");
+    const h=(location.hash.match(/^#klip-([\w-]+)$/)||[])[1]||"";
     renderFeed(byId(h)?h:null);
     onboard();
   })();
